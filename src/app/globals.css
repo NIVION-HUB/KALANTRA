@@ -1,0 +1,58 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-cormorant: "Cormorant Garamond", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --font-eb-garamond: "EB Garamond", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --font-noto-devanagari: "Noto Serif Devanagari", "Kohinoor Devanagari", "Mangal", serif;
+  --bg-parchment: #f3e2bd;
+  --bg-panel: #fbf5e8;
+  --text-ink: #3b2a1e;
+  --text-muted: #6e5846;
+  --accent-oxblood: #7a1f14;
+  --accent-gold: #a47528;
+  --atlas-border: #d8c59e;
+  --map-ocean: #2f6f8f;
+  --map-land: #dcebc4;
+  --map-arid: #f8ebc8;
+}
+
+html,
+body {
+  background-color: var(--bg-parchment);
+  color: var(--text-ink);
+  min-height: 100%;
+}
+
+/* Custom subtle parchment scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #efe2c4;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c7b085;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9c8258;
+}
+
+.atlas-card {
+  background-color: var(--bg-panel);
+  border: 1px solid var(--atlas-border);
+  box-shadow: 0 6px 20px rgba(59, 42, 30, 0.12);
+}
+
+.maplibregl-popup-content {
+  background: var(--bg-panel) !important;
+  color: var(--text-ink) !important;
+  border: 1px solid var(--atlas-border);
+  font-family: var(--font-eb-garamond), Georgia, serif;
+}
