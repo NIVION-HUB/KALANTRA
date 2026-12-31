@@ -139,3 +139,9 @@ See [KALANTRA_FINAL_IMPLEMENTATION_PLAN.md](./KALANTRA_FINAL_IMPLEMENTATION_PLAN
 **Compliance Before Public Deployment:**
 - Ensure all Indian external boundary layers and base map tiles conform strictly to official **Survey of India** depictions before publishing geographic border overlays.
 - Verify licensing/attribution for any added map datasets, archival media, or fonts, and configure grievance officer details required under applicable Indian IT Rules before opening public uploads.
+
+---
+
+## License
+
+The source code for Kalantra is released under the [MIT License](./LICENSE). Historical citations, external archives, map boundary datasets, and third-party media remain subject to their respective source attributions and licenses.

@@ -1,6 +1,7 @@
 {
   "name": "kalantra",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "description": "Kalantra: Evidence-first interactive 3D historical globe and multi-perspective causal atlas",
   "scripts": {
