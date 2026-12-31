@@ -144,4 +144,4 @@ See [KALANTRA_FINAL_IMPLEMENTATION_PLAN.md](./KALANTRA_FINAL_IMPLEMENTATION_PLAN
 
 ## License
 
-The source code for Kalantra is released under the [MIT License](./LICENSE). Historical citations, external archives, map boundary datasets, and third-party media remain subject to their respective source attributions and licenses.
+**All Rights Reserved** — see [LICENSE](./LICENSE). No permission is granted to use, copy, modify, or redistribute this codebase without prior written permission from the copyright holder. Historical citations, external archives, map boundary datasets, and third-party media remain subject to their respective source attributions and licenses.
