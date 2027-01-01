@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   FilePlus2,
   List,
@@ -16,12 +16,14 @@ import { AtlasGlobe } from "@/components/globe/AtlasGlobe";
 import { AccessibleListView } from "@/components/panels/AccessibleListView";
 import { DisplayPanel } from "@/components/panels/DisplayPanel";
 import { ExploreOrRecordPanel } from "@/components/panels/ExploreOrRecordPanel";
+import { ResourceDetailCard } from "@/components/panels/ResourceDetailCard";
+import { SstResourceFilter } from "@/components/panels/SstResourceFilter";
 import { TravelToPanel } from "@/components/panels/TravelToPanel";
 import {
+  CAUSAL_LINKS,
   COUNTRIES,
   ERAS,
   EVENTS,
-  CAUSAL_LINKS,
   PERSONS,
   SOURCES,
 } from "@/data/seedCorpus";
@@ -41,6 +43,7 @@ import type {
   PersonRecord,
   SourceRecord,
 } from "@/types/kalantra";
+import type { ResourcesApiResponse, ScrapedResourceRecord } from "@/types/resources";
 
 interface PeriodApiResponse {
   eras: EraRecord[];
@@ -61,6 +64,7 @@ export default function KalantraAtlasPage() {
     readingLens,
     selectedEventId,
     selectedLinkId,
+    selectedResourceId,
     removedEventIds,
     searchQuery,
     listViewOpen,
@@ -68,10 +72,12 @@ export default function KalantraAtlasPage() {
     setCursor,
     selectEvent,
     selectLink,
+    selectResource,
     setListViewOpen,
   } = useAtlasStore();
 
   const [isPlaying, setIsPlaying] = useState(false);
+  const queryClient = useQueryClient();
 
   const { data } = useQuery<PeriodApiResponse>({
     queryKey: ["kalantra-period", "all"],
@@ -90,6 +96,38 @@ export default function KalantraAtlasPage() {
     },
   });
 
+  const activeResourceCountry = countryScope === "ALL" ? "IN" : countryScope;
+  const resourcesQuery = useQuery<ResourcesApiResponse>({
+    queryKey: ["kalantra-resources-2026", activeResourceCountry],
+    queryFn: async () => {
+      const res = await fetch(
+        `/api/resources?country=${encodeURIComponent(activeResourceCountry)}&year=2026`
+      );
+      if (!res.ok) throw new Error("Failed to scrape live 2026 resources");
+      return res.json();
+    },
+    staleTime: 60 * 60 * 1000,
+  });
+
+  const resources = resourcesQuery.data?.resources ?? [];
+  const selectedResource: ScrapedResourceRecord | null =
+    selectedResourceId != null
+      ? resources.find((r) => r.id === selectedResourceId) ?? null
+      : null;
+
+  const refreshLiveResources = async () => {
+    const res = await fetch(
+      `/api/resources?country=${encodeURIComponent(activeResourceCountry)}&year=2026&refresh=1`
+    );
+    if (res.ok) {
+      const fresh = (await res.json()) as ResourcesApiResponse;
+      queryClient.setQueryData(
+        ["kalantra-resources-2026", activeResourceCountry],
+        fresh
+      );
+    }
+  };
+
   const eras = data.eras;
   const countries = data.countries;
   const allEvents = data.events;
@@ -97,7 +135,6 @@ export default function KalantraAtlasPage() {
   const sources = data.sources;
   const persons = data.persons;
 
-  // Timeline playback across all Indian eras
   useEffect(() => {
     if (!isPlaying) return;
     const timer = setInterval(() => {
@@ -182,11 +219,13 @@ export default function KalantraAtlasPage() {
           links={activeLinks}
           persons={persons}
           eras={eras}
+          resources={resources}
           cursorYear={cursorYear}
           cursorMonth={cursorMonth}
           readingLens={readingLens}
           selectedEventId={selectedEventId}
           selectedLinkId={selectedLinkId}
+          selectedResourceId={selectedResourceId}
           causalImpacts={causalImpacts}
           displayToggles={displayToggles}
           onSelectEvent={(id) => selectEvent(id)}
@@ -194,15 +233,40 @@ export default function KalantraAtlasPage() {
             selectEvent(null);
             selectLink(id);
           }}
+          onSelectResource={(id) => selectResource(id)}
         />
       </div>
 
+      {/* When Globe is DISABLED: Pure Google Maps Search Bar + SST 2026 Layer Filter Chips + Resource Evidence Card */}
+      {!globeEnabled && (
+        <>
+          <SstResourceFilter
+            variant="google-bar"
+            resources={resources}
+            isLoading={resourcesQuery.isLoading}
+            isFetching={resourcesQuery.isFetching}
+            fetchedAt={resourcesQuery.data?.fetchedAt}
+            onRefresh={refreshLiveResources}
+            onPickResource={(res) => selectResource(res.id)}
+          />
+          {selectedResource && (
+            <div className="fixed right-3 top-14 z-30 w-80 sm:w-96">
+              <ResourceDetailCard
+                resource={selectedResource}
+                variant="google"
+                onClose={() => selectResource(null)}
+              />
+            </div>
+          )}
+        </>
+      )}
+
+      {/* When Globe is ENABLED: Full Kalantra Historical + 2026 SST Atlas Interface */}
       {globeEnabled && (
         <>
           {/* Top Center Kalantra Emblem & Active Chronology Badge */}
           <header className="pointer-events-none relative z-20 mx-auto flex w-fit flex-col items-center pt-2 lg:fixed lg:left-1/2 lg:top-4 lg:-translate-x-1/2 lg:pt-0">
             <div className="atlas-card pointer-events-auto flex items-center gap-3 rounded-lg px-4 py-2">
-              {/* Custom Kalantra Astrolabe/Chakra Emblem */}
               <svg
                 aria-hidden="true"
                 viewBox="0 0 32 32"
@@ -248,16 +312,31 @@ export default function KalantraAtlasPage() {
             <TravelToPanel eras={eras} countries={countries} />
           </div>
 
-          {/* Right Panels ("Display..." + "Explore / Record Card") */}
-          <div className="relative z-20 mx-auto mt-3 flex flex-col gap-3 px-3 pb-20 lg:fixed lg:right-4 lg:top-4 lg:mt-0 lg:items-end lg:px-0 lg:pb-0">
-            <DisplayPanel />
-            <ExploreOrRecordPanel
-              visibleEvents={visibleEvents}
-              allEvents={allEvents}
-              activeLinks={activeLinks}
-              sources={sources}
-              causalImpacts={causalImpacts}
+          {/* Right Panels ("Display..." + "Explore / Record Card / Resource Evidence") */}
+          <div className="relative z-20 mx-auto mt-3 flex flex-col gap-3 px-3 pb-20 lg:fixed lg:right-4 lg:top-4 lg:mt-0 lg:max-h-[calc(100vh-4.5rem)] lg:items-end lg:overflow-y-auto lg:px-0 lg:pb-1 lg:pr-1">
+            <DisplayPanel
+              resources={resources}
+              resourcesLoading={resourcesQuery.isLoading}
+              resourcesFetching={resourcesQuery.isFetching}
+              resourcesFetchedAt={resourcesQuery.data?.fetchedAt}
+              onRefreshResources={refreshLiveResources}
+              onPickResource={(res) => selectResource(res.id)}
             />
+            {selectedResource ? (
+              <ResourceDetailCard
+                resource={selectedResource}
+                variant="atlas"
+                onClose={() => selectResource(null)}
+              />
+            ) : (
+              <ExploreOrRecordPanel
+                visibleEvents={visibleEvents}
+                allEvents={allEvents}
+                activeLinks={activeLinks}
+                sources={sources}
+                causalImpacts={causalImpacts}
+              />
+            )}
           </div>
 
           {/* Bottom-Right Utility Bar */}

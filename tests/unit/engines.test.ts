@@ -22,6 +22,8 @@ import {
   verifyNarrativeCitations,
 } from "@/lib/narrative/synthesizer";
 import { EventSubmissionSchema } from "@/lib/validation/submission";
+import { classifyRawResource } from "@/lib/scrapers/sstCategories";
+import { mergeScrapedResources } from "@/lib/scrapers/resourceScraper";
 import { useAtlasStore } from "@/store/useAtlasStore";
 import type {
   CausalLinkRecord,
@@ -403,5 +405,67 @@ describe("Geospatial Arcs, Narrative Verification & Proof Submission Gates", () 
     expect(useAtlasStore.getState().flatMapLayer).toBe("satellite");
     store.setGlobeEnabled(true);
     store.setFlatMapLayer("streets");
+  });
+
+  it("classifies SST resource strings and merges corroborating scraped sources", () => {
+    expect(classifyRawResource("Jharia coal mine")).toBe("coal");
+    expect(classifyRawResource("Kolar gold fields")).toBe("gold");
+    expect(classifyRawResource("Zawar silver lead zinc mine")).toBe("silver_zinc");
+    expect(classifyRawResource("Bailadila iron ore deposit")).toBe("iron_ore");
+    expect(classifyRawResource("Tarapur nuclear power plant")).toBe("uranium_atomic");
+    expect(classifyRawResource("Bhakra hydroelectric dam")).toBe("hydro_dam");
+
+    const now = "2026-06-14T10:00:00Z";
+    const merged = mergeScrapedResources([
+      [
+        {
+          id: "wd-Q1",
+          name: "Jharia Coalfield",
+          category: "coal",
+          commodities: ["coal"],
+          latitude: 23.75,
+          longitude: 86.42,
+          countryCode: "IN",
+          dataYear: 2026,
+          fetchedAt: now,
+          sources: [
+            {
+              provider: "wikidata",
+              label: "Wikidata (Q1)",
+              url: "https://www.wikidata.org/wiki/Q1",
+              recordId: "Q1",
+              retrievedAt: now,
+            },
+          ],
+        },
+      ],
+      [
+        {
+          id: "osm-1",
+          name: "Jharia Coalfield",
+          category: "coal",
+          commodities: ["coal"],
+          latitude: 23.751,
+          longitude: 86.421,
+          operator: "BCCL",
+          countryCode: "IN",
+          dataYear: 2026,
+          fetchedAt: now,
+          sources: [
+            {
+              provider: "openstreetmap",
+              label: "OpenStreetMap (way/1)",
+              url: "https://www.openstreetmap.org/way/1",
+              recordId: "way/1",
+              retrievedAt: now,
+            },
+          ],
+        },
+      ],
+    ]);
+
+    expect(merged).toHaveLength(1);
+    expect(merged[0]?.sources).toHaveLength(2);
+    expect(merged[0]?.operator).toBe("BCCL");
   });
 });

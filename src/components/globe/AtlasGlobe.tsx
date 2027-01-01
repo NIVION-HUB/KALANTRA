@@ -16,10 +16,12 @@ import {
   formatHistoricalDate,
 } from "@/lib/chronology/fade";
 import { buildGreatCircleArc } from "@/lib/geo/greatCircle";
+import { registerResourceIcons } from "@/lib/geo/resourceIcons";
 import {
   getColoredCountriesAtlasData,
   getWorldLandGeoJson,
 } from "@/lib/geo/worldLand";
+import { SST_CATEGORY_MAP } from "@/lib/scrapers/sstCategories";
 import type { EventCausalImpact } from "@/lib/graph/causalGraph";
 import {
   useAtlasStore,
@@ -33,21 +35,25 @@ import type {
   PersonRecord,
   ReadingLens,
 } from "@/types/kalantra";
+import type { ScrapedResourceRecord } from "@/types/resources";
 
 interface AtlasGlobeProps {
   events: EventRecord[];
   links: CausalLinkRecord[];
   persons: PersonRecord[];
   eras: EraRecord[];
+  resources: ScrapedResourceRecord[];
   cursorYear: number;
   cursorMonth: number;
   readingLens: ReadingLens;
   selectedEventId: number | null;
   selectedLinkId: number | null;
+  selectedResourceId: string | null;
   causalImpacts: Map<number, EventCausalImpact>;
   displayToggles: DisplayToggles;
   onSelectEvent: (id: number) => void;
   onSelectLink: (id: number) => void;
+  onSelectResource: (id: string) => void;
 }
 
 const OPENFREEMAP_BRIGHT_STYLE_URL = "https://tiles.openfreemap.org/styles/bright";
@@ -562,15 +568,18 @@ export function AtlasGlobe({
   links,
   persons,
   eras,
+  resources,
   cursorYear,
   cursorMonth,
   readingLens,
   selectedEventId,
   selectedLinkId,
+  selectedResourceId,
   causalImpacts,
   displayToggles,
   onSelectEvent,
   onSelectLink,
+  onSelectResource,
 }: AtlasGlobeProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -589,6 +598,8 @@ export function AtlasGlobe({
     flatMapLayer,
     basemapMode,
     terrain3D,
+    showSstResources,
+    selectedSstCategories,
     setGlobeEnabled,
     setFlatMapLayer,
     setBasemapMode,
@@ -597,8 +608,10 @@ export function AtlasGlobe({
 
   const onSelectEventRef = useRef(onSelectEvent);
   const onSelectLinkRef = useRef(onSelectLink);
+  const onSelectResourceRef = useRef(onSelectResource);
   onSelectEventRef.current = onSelectEvent;
   onSelectLinkRef.current = onSelectLink;
+  onSelectResourceRef.current = onSelectResource;
 
   const activeFocusIds = useMemo(() => {
     const focus = new Set<number>();
@@ -740,6 +753,37 @@ export function AtlasGlobe({
     return { type: "FeatureCollection" as const, features };
   }, [globeEnabled, persons, cursorYear, displayToggles.persons]);
 
+  const resourcesGeoJson = useMemo(() => {
+    const features: GeoJSON.Feature<GeoJSON.Point>[] = [];
+    if (!showSstResources || selectedSstCategories.length === 0) {
+      return { type: "FeatureCollection" as const, features };
+    }
+    const allowed = new Set(selectedSstCategories);
+    for (const r of resources) {
+      if (!allowed.has(r.category)) continue;
+      const meta = SST_CATEGORY_MAP.get(r.category);
+      features.push({
+        type: "Feature",
+        properties: {
+          id: r.id,
+          name: r.name,
+          category: r.category,
+          categoryLabel: meta?.label ?? r.category,
+          iconId: `sst-${r.category}`,
+          commodities: r.commodities.join(", "),
+          sourceCount: r.sources.length,
+          dataYear: r.dataYear,
+          isSelected: r.id === selectedResourceId ? 1 : 0,
+        },
+        geometry: {
+          type: "Point",
+          coordinates: [r.longitude, r.latitude],
+        },
+      });
+    }
+    return { type: "FeatureCollection" as const, features };
+  }, [resources, showSstResources, selectedSstCategories, selectedResourceId]);
+
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
@@ -791,6 +835,51 @@ export function AtlasGlobe({
       } else {
         map.setProjection({ type: "mercator" });
       }
+      registerResourceIcons(map);
+
+      if (!map.getSource("kalantra-sst-resources")) {
+        map.addSource("kalantra-sst-resources", {
+          type: "geojson",
+          data: { type: "FeatureCollection", features: [] },
+        });
+      }
+      if (!map.getLayer("sst-resource-symbols")) {
+        map.addLayer({
+          id: "sst-resource-symbols",
+          type: "symbol",
+          source: "kalantra-sst-resources",
+          layout: {
+            "icon-image": ["get", "iconId"],
+            "icon-size": [
+              "interpolate",
+              ["linear"],
+              ["zoom"],
+              2,
+              0.72,
+              6,
+              0.92,
+              12,
+              1.1,
+            ],
+            "icon-allow-overlap": true,
+            "text-field": ["step", ["zoom"], "", 5.2, ["get", "name"]],
+            "text-size": 11,
+            "text-offset": [0, 1.5],
+            "text-anchor": "top",
+            "text-max-width": 12,
+          },
+          paint: {
+            "text-color":
+              activeStyleModeRef.current === "streets" ? "#1E293B" : "#FFFBEB",
+            "text-halo-color":
+              activeStyleModeRef.current === "streets"
+                ? "rgba(255,255,255,0.92)"
+                : "#111827",
+            "text-halo-width": 1.3,
+          },
+        });
+      }
+
       setStyleEpoch((e) => e + 1);
     });
 
@@ -832,6 +921,36 @@ export function AtlasGlobe({
       setIsSpinning(false);
       const id = Number(e.features?.[0]?.properties?.id);
       if (Number.isFinite(id)) onSelectEventRef.current(id);
+    });
+
+    map.on("click", "sst-resource-symbols", (e) => {
+      setIsSpinning(false);
+      const id = e.features?.[0]?.properties?.id;
+      if (typeof id === "string" && id) onSelectResourceRef.current(id);
+    });
+
+    map.on("mouseenter", "sst-resource-symbols", (e) => {
+      map.getCanvas().style.cursor = "pointer";
+      const f = e.features?.[0];
+      if (!f || f.geometry.type !== "Point") return;
+      const coords = f.geometry.coordinates.slice() as [number, number];
+      const props = f.properties ?? {};
+      hoverPopup
+        .setLngLat(coords)
+        .setHTML(
+          `<div style="font-size:12px;line-height:1.35;max-width:230px;">
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#047857;">${String(props.categoryLabel ?? "")} · ${String(props.dataYear ?? 2026)}</div>
+            <div style="font-weight:700;color:#111827;margin-top:1px;">${String(props.name ?? "")}</div>
+            <div style="font-size:11px;color:#475569;margin-top:2px;">${String(props.commodities ?? "")}</div>
+            <div style="font-size:10px;color:#64748B;margin-top:3px;">${String(props.sourceCount ?? 1)} live source(s) · Click for evidence</div>
+          </div>`
+        )
+        .addTo(map);
+    });
+
+    map.on("mouseleave", "sst-resource-symbols", () => {
+      map.getCanvas().style.cursor = "";
+      hoverPopup.remove();
     });
 
     map.on("click", "causal-arcs-base", (e) => {
@@ -968,6 +1087,33 @@ export function AtlasGlobe({
       map.easeTo({ pitch: isTilted ? 28 : 0, duration: 500 });
     }
   }, [globeEnabled, flatMapLayer, isTilted]);
+
+  // Sync live 2026 SST resources across BOTH Globe and Flat Google Maps modes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || styleEpoch === 0) return;
+    const resSource = map.getSource("kalantra-sst-resources") as
+      | maplibregl.GeoJSONSource
+      | undefined;
+    resSource?.setData(resourcesGeoJson);
+  }, [styleEpoch, resourcesGeoJson]);
+
+  // Smooth fly-in when user clicks or searches a 2026 SST resource
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || styleEpoch === 0 || !selectedResourceId) return;
+    const target = resources.find((r) => r.id === selectedResourceId);
+    if (target) {
+      setIsSpinning(false);
+      map.flyTo({
+        center: [target.longitude, target.latitude],
+        zoom: globeEnabled ? Math.max(map.getZoom(), 6.5) : Math.max(map.getZoom(), 11),
+        pitch: globeEnabled && isTilted ? 44 : 0,
+        duration: 1100,
+        essential: true,
+      });
+    }
+  }, [styleEpoch, selectedResourceId, resources, globeEnabled, isTilted]);
 
   // Sync dynamic event/link/person sources when in Globe mode
   useEffect(() => {

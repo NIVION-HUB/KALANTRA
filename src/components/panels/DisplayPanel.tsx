@@ -1,7 +1,9 @@
 "use client";
 
 import { Eye, RotateCcw } from "lucide-react";
+import { SstResourceFilter } from "@/components/panels/SstResourceFilter";
 import { useAtlasStore, type DisplayToggles } from "@/store/useAtlasStore";
+import type { ScrapedResourceRecord } from "@/types/resources";
 
 const LAYER_ITEMS: { key: keyof DisplayToggles; label: string }[] = [
   { key: "events", label: "Events" },
@@ -11,7 +13,23 @@ const LAYER_ITEMS: { key: keyof DisplayToggles; label: string }[] = [
   { key: "contestedOnly", label: "Multi-Perspective Only" },
 ];
 
-export function DisplayPanel() {
+interface DisplayPanelProps {
+  resources: ScrapedResourceRecord[];
+  resourcesLoading: boolean;
+  resourcesFetching: boolean;
+  resourcesFetchedAt?: string;
+  onRefreshResources: () => void;
+  onPickResource: (res: ScrapedResourceRecord) => void;
+}
+
+export function DisplayPanel({
+  resources,
+  resourcesLoading,
+  resourcesFetching,
+  resourcesFetchedAt,
+  onRefreshResources,
+  onPickResource,
+}: DisplayPanelProps) {
   const {
     displayToggles,
     toggleDisplayLayer,
@@ -49,6 +67,17 @@ export function DisplayPanel() {
           </label>
         ))}
       </div>
+
+      {/* Live 2026 SST Geography & Resource Filter */}
+      <SstResourceFilter
+        variant="panel"
+        resources={resources}
+        isLoading={resourcesLoading}
+        isFetching={resourcesFetching}
+        fetchedAt={resourcesFetchedAt}
+        onRefresh={onRefreshResources}
+        onPickResource={onPickResource}
+      />
 
       {/* Global Reading Lens Switcher ("Option on what they want to go") */}
       <div className="border-t border-atlas-border pt-2">
