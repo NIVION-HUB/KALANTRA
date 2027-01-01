@@ -57,6 +57,7 @@ export default function KalantraAtlasPage() {
     cursorYear,
     cursorMonth,
     granularity,
+    globeEnabled,
     readingLens,
     selectedEventId,
     selectedLinkId,
@@ -168,8 +169,14 @@ export default function KalantraAtlasPage() {
 
   return (
     <main className="relative min-h-screen w-full overflow-x-hidden bg-parchment text-ink">
-      {/* Center 3D Globe Layer (Full Viewport on Desktop, Top Section on Mobile) */}
-      <div className="relative h-[48vh] w-full lg:fixed lg:inset-0 lg:h-screen">
+      {/* Center Globe / Full-Screen Google Maps Layer */}
+      <div
+        className={
+          globeEnabled
+            ? "relative h-[52vh] w-full lg:fixed lg:inset-0 lg:h-screen"
+            : "fixed inset-0 h-screen w-screen"
+        }
+      >
         <AtlasGlobe
           events={visibleEvents}
           links={activeLinks}
@@ -190,126 +197,130 @@ export default function KalantraAtlasPage() {
         />
       </div>
 
-      {/* Top Center Kalantra Emblem & Active Chronology Badge */}
-      <header className="pointer-events-none relative z-20 mx-auto flex w-fit flex-col items-center pt-2 lg:fixed lg:left-1/2 lg:top-4 lg:-translate-x-1/2 lg:pt-0">
-        <div className="atlas-card pointer-events-auto flex items-center gap-3 rounded-lg px-4 py-2">
-          {/* Custom Kalantra Astrolabe/Chakra Emblem */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 32 32"
-            className="h-7 w-7 text-oxblood"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.6"
-          >
-            <circle cx="16" cy="16" r="12" />
-            <circle cx="16" cy="16" r="4" />
-            <path d="M16 2v6M16 24v6M2 16h6M24 16h6M6.1 6.1l4.2 4.2M21.7 21.7l4.2 4.2M25.9 6.1l-4.2 4.2M10.3 21.7l-4.2 4.2" />
-          </svg>
-          <div>
-            <div className="flex items-baseline gap-2">
-              <span className="font-display text-sm font-bold tracking-widest uppercase text-ink-muted">
-                Kalantra
-              </span>
-              <span className="font-display text-2xl font-bold text-ink">
-                {formatHistoricalDate(
-                  cursorYear,
-                  granularity === "month" ? cursorMonth : null
-                )}
-              </span>
+      {globeEnabled && (
+        <>
+          {/* Top Center Kalantra Emblem & Active Chronology Badge */}
+          <header className="pointer-events-none relative z-20 mx-auto flex w-fit flex-col items-center pt-2 lg:fixed lg:left-1/2 lg:top-4 lg:-translate-x-1/2 lg:pt-0">
+            <div className="atlas-card pointer-events-auto flex items-center gap-3 rounded-lg px-4 py-2">
+              {/* Custom Kalantra Astrolabe/Chakra Emblem */}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 32 32"
+                className="h-7 w-7 text-oxblood"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+              >
+                <circle cx="16" cy="16" r="12" />
+                <circle cx="16" cy="16" r="4" />
+                <path d="M16 2v6M16 24v6M2 16h6M24 16h6M6.1 6.1l4.2 4.2M21.7 21.7l4.2 4.2M25.9 6.1l-4.2 4.2M10.3 21.7l-4.2 4.2" />
+              </svg>
+              <div>
+                <div className="flex items-baseline gap-2">
+                  <span className="font-display text-sm font-bold tracking-widest uppercase text-ink-muted">
+                    Kalantra
+                  </span>
+                  <span className="font-display text-2xl font-bold text-ink">
+                    {formatHistoricalDate(
+                      cursorYear,
+                      granularity === "month" ? cursorMonth : null
+                    )}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-[11px] text-ink-muted">
+                  <span>India / Ancient Bharat</span>
+                  <span>·</span>
+                  <span className="flex items-center gap-1 font-medium text-oxblood">
+                    <Scale className="h-3 w-3" />
+                    {readingLens.mode === "all_perspectives"
+                      ? "All Perspectives"
+                      : readingLens.mode === "evidence_only"
+                        ? "Evidence Baseline Only"
+                        : `Lens: ${readingLens.label}`}
+                  </span>
+                </div>
+              </div>
             </div>
-            <div className="flex items-center gap-2 text-[11px] text-ink-muted">
-              <span>India / Ancient Bharat</span>
-              <span>·</span>
-              <span className="flex items-center gap-1 font-medium text-oxblood">
-                <Scale className="h-3 w-3" />
-                {readingLens.mode === "all_perspectives"
-                  ? "All Perspectives"
-                  : readingLens.mode === "evidence_only"
-                    ? "Evidence Baseline Only"
-                    : `Lens: ${readingLens.label}`}
-              </span>
-            </div>
+          </header>
+
+          {/* Left Panel ("Travel to...") */}
+          <div className="relative z-20 mx-auto mt-3 px-3 lg:fixed lg:left-4 lg:top-4 lg:mx-0 lg:mt-0 lg:px-0">
+            <TravelToPanel eras={eras} countries={countries} />
           </div>
-        </div>
-      </header>
 
-      {/* Left Panel ("Travel to...") */}
-      <div className="relative z-20 mx-auto mt-3 px-3 lg:fixed lg:left-4 lg:top-4 lg:mx-0 lg:mt-0 lg:px-0">
-        <TravelToPanel eras={eras} countries={countries} />
-      </div>
+          {/* Right Panels ("Display..." + "Explore / Record Card") */}
+          <div className="relative z-20 mx-auto mt-3 flex flex-col gap-3 px-3 pb-20 lg:fixed lg:right-4 lg:top-4 lg:mt-0 lg:items-end lg:px-0 lg:pb-0">
+            <DisplayPanel />
+            <ExploreOrRecordPanel
+              visibleEvents={visibleEvents}
+              allEvents={allEvents}
+              activeLinks={activeLinks}
+              sources={sources}
+              causalImpacts={causalImpacts}
+            />
+          </div>
 
-      {/* Right Panels ("Display..." + "Explore / Record Card") */}
-      <div className="relative z-20 mx-auto mt-3 flex flex-col gap-3 px-3 pb-20 lg:fixed lg:right-4 lg:top-4 lg:mt-0 lg:items-end lg:px-0 lg:pb-0">
-        <DisplayPanel />
-        <ExploreOrRecordPanel
-          visibleEvents={visibleEvents}
-          allEvents={allEvents}
-          activeLinks={activeLinks}
-          sources={sources}
-          causalImpacts={causalImpacts}
-        />
-      </div>
+          {/* Bottom-Right Utility Bar */}
+          <nav
+            aria-label="Atlas tools and editorial navigation"
+            className="fixed bottom-3 right-3 z-30 flex items-center gap-2"
+          >
+            <button
+              type="button"
+              onClick={() => setIsPlaying((p) => !p)}
+              title={isPlaying ? "Pause timeline" : "Play timeline"}
+              aria-label={isPlaying ? "Pause timeline" : "Play timeline"}
+              className="atlas-card flex h-10 w-10 items-center justify-center rounded-md text-ink hover:border-oxblood hover:text-oxblood"
+            >
+              {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+            </button>
 
-      {/* Bottom-Right Utility Bar */}
-      <nav
-        aria-label="Atlas tools and editorial navigation"
-        className="fixed bottom-3 right-3 z-30 flex items-center gap-2"
-      >
-        <button
-          type="button"
-          onClick={() => setIsPlaying((p) => !p)}
-          title={isPlaying ? "Pause timeline" : "Play timeline"}
-          aria-label={isPlaying ? "Pause timeline" : "Play timeline"}
-          className="atlas-card flex h-10 w-10 items-center justify-center rounded-md text-ink hover:border-oxblood hover:text-oxblood"
-        >
-          {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-        </button>
+            <button
+              type="button"
+              onClick={() => setListViewOpen(true)}
+              title="Accessible List View"
+              aria-label="Open accessible chronological list view"
+              className="atlas-card flex h-10 w-10 items-center justify-center rounded-md text-ink hover:border-oxblood hover:text-oxblood"
+            >
+              <List className="h-4 w-4" />
+            </button>
 
-        <button
-          type="button"
-          onClick={() => setListViewOpen(true)}
-          title="Accessible List View"
-          aria-label="Open accessible chronological list view"
-          className="atlas-card flex h-10 w-10 items-center justify-center rounded-md text-ink hover:border-oxblood hover:text-oxblood"
-        >
-          <List className="h-4 w-4" />
-        </button>
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              title="Fullscreen"
+              aria-label="Toggle fullscreen"
+              className="atlas-card hidden h-10 w-10 items-center justify-center rounded-md text-ink hover:border-oxblood hover:text-oxblood sm:flex"
+            >
+              <Maximize2 className="h-4 w-4" />
+            </button>
 
-        <button
-          type="button"
-          onClick={toggleFullscreen}
-          title="Fullscreen"
-          aria-label="Toggle fullscreen"
-          className="atlas-card hidden h-10 w-10 items-center justify-center rounded-md text-ink hover:border-oxblood hover:text-oxblood sm:flex"
-        >
-          <Maximize2 className="h-4 w-4" />
-        </button>
+            <Link
+              href="/contribute"
+              className="atlas-card flex h-10 items-center gap-1.5 rounded-md px-3 text-xs font-semibold text-oxblood hover:bg-oxblood hover:text-panel"
+            >
+              <FilePlus2 className="h-4 w-4" />
+              <span>Contribute Proof</span>
+            </Link>
 
-        <Link
-          href="/contribute"
-          className="atlas-card flex h-10 items-center gap-1.5 rounded-md px-3 text-xs font-semibold text-oxblood hover:bg-oxblood hover:text-panel"
-        >
-          <FilePlus2 className="h-4 w-4" />
-          <span>Contribute Proof</span>
-        </Link>
+            <Link
+              href="/charter"
+              className="atlas-card flex h-10 items-center gap-1.5 rounded-md px-3 text-xs font-semibold text-ink hover:border-oxblood hover:text-oxblood"
+            >
+              <ShieldAlert className="h-4 w-4 text-oxblood" />
+              <span className="hidden sm:inline">Charter & Rules</span>
+            </Link>
+          </nav>
 
-        <Link
-          href="/charter"
-          className="atlas-card flex h-10 items-center gap-1.5 rounded-md px-3 text-xs font-semibold text-ink hover:border-oxblood hover:text-oxblood"
-        >
-          <ShieldAlert className="h-4 w-4 text-oxblood" />
-          <span className="hidden sm:inline">Charter & Rules</span>
-        </Link>
-      </nav>
-
-      {listViewOpen && (
-        <AccessibleListView
-          events={visibleEvents}
-          sources={sources}
-          onSelectEvent={(id) => selectEvent(id)}
-          onClose={() => setListViewOpen(false)}
-        />
+          {listViewOpen && (
+            <AccessibleListView
+              events={visibleEvents}
+              sources={sources}
+              onSelectEvent={(id) => selectEvent(id)}
+              onClose={() => setListViewOpen(false)}
+            />
+          )}
+        </>
       )}
     </main>
   );

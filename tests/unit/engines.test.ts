@@ -10,11 +10,19 @@ import {
 import { filterLinksByLens, simulateRemoveCause } from "@/lib/graph/causalGraph";
 import { buildGreatCircleArc } from "@/lib/geo/greatCircle";
 import {
+  getColoredCountriesAtlasData,
+  getWorldLandGeoJson,
+} from "@/lib/geo/worldLand";
+import { neighbors } from "topojson-client";
+import type { GeometryCollection, GeometryObject, Topology } from "topojson-specification";
+import countries50m from "world-atlas/countries-50m.json";
+import {
   buildDeterministicNarrative,
   lintNeutralityTone,
   verifyNarrativeCitations,
 } from "@/lib/narrative/synthesizer";
 import { EventSubmissionSchema } from "@/lib/validation/submission";
+import { useAtlasStore } from "@/store/useAtlasStore";
 import type {
   CausalLinkRecord,
   EraRecord,
@@ -284,6 +292,34 @@ describe("Geospatial Arcs, Narrative Verification & Proof Submission Gates", () 
     expect(arc[0]).toEqual([77.7, 28.98]);
   });
 
+  it("loads Natural Earth physical landmass polygons for offline globe fallback", () => {
+    const land = getWorldLandGeoJson();
+    expect(land.type).toBe("FeatureCollection");
+    expect(land.features.length).toBeGreaterThan(0);
+  });
+
+  it("assigns distinct non-colliding atlas colors to every bordering country", () => {
+    const { countries, labels } = getColoredCountriesAtlasData();
+    expect(countries.features.length).toBeGreaterThan(200);
+    expect(labels.features.length).toBeGreaterThan(150);
+
+    const topology = countries50m as unknown as Topology<{
+      countries: GeometryCollection;
+    }>;
+    const adj = neighbors(
+      topology.objects.countries.geometries as GeometryObject[]
+    );
+
+    for (let i = 0; i < countries.features.length; i++) {
+      const myColor = countries.features[i]?.properties?.atlasColor;
+      expect(myColor).toMatch(/^#[0-9A-Fa-f]{6}$/);
+      for (const nIdx of adj[i] ?? []) {
+        const neighborColor = countries.features[nIdx]?.properties?.atlasColor;
+        expect(myColor).not.toBe(neighborColor);
+      }
+    }
+  });
+
   it("blocks ungrounded or biased sentences in narrative verification", () => {
     const claims: EvidenceClaim[] = [
       {
@@ -356,5 +392,16 @@ describe("Geospatial Arcs, Narrative Verification & Proof Submission Gates", () 
       ],
     });
     expect(sourced.success).toBe(true);
+  });
+
+  it("toggles pure 2D map mode cleanly when globe is disabled", () => {
+    const store = useAtlasStore.getState();
+    expect(store.globeEnabled).toBe(true);
+    store.setGlobeEnabled(false);
+    store.setFlatMapLayer("satellite");
+    expect(useAtlasStore.getState().globeEnabled).toBe(false);
+    expect(useAtlasStore.getState().flatMapLayer).toBe("satellite");
+    store.setGlobeEnabled(true);
+    store.setFlatMapLayer("streets");
   });
 });
